@@ -432,7 +432,14 @@ function stopRec() {
 }
 $("rec").onclick = () => (rec ? stopRec() : startRec());
 $("dl").onclick = () => { if (!take) return; const a = document.createElement("a"); a.href = URL.createObjectURL(toWav(take.data, take.rate)); a.download = "sample.wav"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-tags(); show(null);
+// the description box is sized once to the tallest text, so hovering parts never makes the page jump
+function fitInfo() {
+  info.style.height = "auto"; let m = 0;
+  for (const k of [null, ...Object.keys(PARTS)]) { show(k); m = Math.max(m, info.offsetHeight); }
+  info.style.height = m + "px"; show(pinned);
+}
+tags(); fitInfo();
+addEventListener("resize", fitInfo); if (document.fonts) document.fonts.ready.then(fitInfo);
 </script>
 </body>
 </html>
