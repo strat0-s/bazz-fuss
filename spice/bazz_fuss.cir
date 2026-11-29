@@ -1,0 +1,26 @@
+* Bazz Fuss one-transistor fuzz. Same circuit and parts as sim/bazzfuss.js, for cross-checking in ngspice.
+* Run: ngspice -b spice/bazz_fuss.cir
+.param vol=1 rs=8k
+V1 vcc 0 DC 9
+Vin in 0 SIN(0 0.1 1k)
+Rs in s {rs}
+C1 s b 2.2u
+Q1 c b 0 Q2N3904
+D1 c b D1N4148
+R1 vcc c 100k
+C2 c t 100n
+RVtop t w {max(100,(1-vol)*100k)}
+RVbot w 0 {max(100,vol*100k)}
+R2 w 0 22k
+RL w 0 1Meg
+* D1 anode on the collector, cathode (stripe) on the base. This DC path biases Q1.
+.model Q2N3904 NPN(Is=6.734f Bf=416.4 Br=0.7371 Nf=1 Nr=1)
+.model D1N4148 D(Is=2.52n N=1.752)
+.op
+.tran 5u 300m 100m
+.control
+run
+print v(b) v(c)
+meas tran vout_pk MAX v(w) from=250m to=300m
+.endc
+.end

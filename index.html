@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAZZ-FUSS</title>
+<meta name="description" content="A simple fuzz pedal built from easy-to-find parts: the circuit, the build, and a model you can plug a guitar into.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#d8d8d2;--mute:#6f6f69;--line:#1d1d1b;--key:#e22363;--str:#bdd332;--num:#c25b31;--kw:#2192c4;--warn:#e6c721;
+  --mono:"Space Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:#000;color:var(--ink);font:400 14.5px/1.8 var(--mono)}
+a{color:var(--kw);text-decoration:none;border-bottom:1px dashed var(--kw)}a:hover{background:var(--kw);color:#000}
+main{max-width:58rem;margin:0 auto;padding:9vh 16px 10vh}
+button,select{font:inherit;font-size:.85rem;color:var(--ink);background:#0c0c0b;border:1px solid #2a2a27;border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--ink)}button.primary{background:var(--ink);color:#000;border-color:var(--ink);font-weight:700}
+
+/* heading: chromatic breathing in the collage colours */
+@property --a{syntax:"<color>";inherits:true;initial-value:#e22363}
+@property --b{syntax:"<color>";inherits:true;initial-value:#2192c4}
+@property --c{syntax:"<color>";inherits:true;initial-value:#e6c721}
+@property --d{syntax:"<length>";inherits:true;initial-value:1px}
+.hero{margin-bottom:8vh}
+.path{color:var(--mute);font-size:.8rem;margin-bottom:10px}.path b{color:var(--ink);font-weight:400}.path i{font-style:normal;color:var(--str)}
+.logo{display:inline-block;margin:0;font-weight:700;letter-spacing:-.04em;line-height:1;font-size:clamp(2.4rem,10.5vw,6.8rem);color:var(--ink);
+  text-shadow:calc(var(--d)*-1) 0 var(--a),var(--d) 0 var(--b),0 calc(var(--d)*.6) var(--c),0 0 calc(var(--d)*4) var(--a);
+  animation:breathe 4.6s ease-in-out infinite,hues 14s linear infinite;animation-play-state:paused}
+.live .logo{animation-play-state:running}
+@keyframes breathe{0%,100%{--d:1px}50%{--d:9px}}
+@keyframes hues{
+  0%,100%{--a:#e22363;--b:#2192c4;--c:#e6c721}
+  20%{--a:#e6c721;--b:#e22363;--c:#bdd332}
+  40%{--a:#bdd332;--b:#c25b31;--c:#2d63bc}
+  60%{--a:#2192c4;--b:#e6c721;--c:#e22363}
+  80%{--a:#c25b31;--b:#2d63bc;--c:#bdd332}}
+.cur{display:inline-block;width:.55em;height:1em;margin-left:.15em;vertical-align:-.12em;background:var(--ink);animation:blink 1.05s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* editor panes */
+.file{border:1px solid var(--line);border-radius:8px;margin-top:5vh;overflow:hidden;background:#050505}
+.tab{display:flex;gap:10px;align-items:center;padding:6px 14px;background:#0c0c0b;border-bottom:1px solid var(--line);color:var(--mute);font-size:.8rem}
+.tab::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--key);box-shadow:16px 0 0 var(--warn),32px 0 0 var(--str);margin-right:36px;flex:none}
+.tab b{color:var(--ink);font-weight:400}.tab .hint{margin-left:auto;opacity:.7}
+.code{display:block;margin:0;padding:14px 0 16px;counter-reset:ln}
+.l{display:block;position:relative;counter-increment:ln;padding:0 18px 0 3.6rem;white-space:pre-wrap}
+.l::before{content:counter(ln);position:absolute;left:0;width:2.5rem;text-align:right;color:#3a3a37}
+.l:hover{background:#0d0d0c}
+.c{color:var(--mute);font-style:italic}.k{color:var(--key)}.s{color:var(--str)}.n{color:var(--num)}.w{color:var(--kw)}.p{color:#8b8b85}
+.pad{padding:14px 18px 18px}
+figure{margin:0;padding:0 18px 18px}video{width:100%;border:1px solid var(--line);border-radius:6px;display:block;background:#000}
+.status{display:flex;gap:18px;flex-wrap:wrap;margin-top:8vh;padding:6px 14px;background:#0c0c0b;border:1px solid var(--line);border-radius:6px;color:var(--mute);font-size:.75rem}
+.status b{color:var(--str);font-weight:400}.status .f{opacity:.6}
+
+/* interactive schematic */
+.sch{width:100%;height:auto;display:block;max-height:70vh}
+.sch path,.sch circle.body,.sch .open{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sch .open{fill:#000}.sch .fill{fill:var(--ink);stroke:none}.sch .dot{fill:var(--ink)}
+.sch text{font:12px var(--mono)}.sch .ref{fill:var(--ink);font-weight:700}.sch .val{fill:var(--mute)}
+.sch .tag{font:11px var(--mono);fill:var(--str)}
+.sch .hit{fill:transparent;stroke:none;cursor:pointer}
+.part{outline:none;--hl:var(--key)}
+.part[data-part=R1]{--hl:#c25b31}.part[data-part=Q1]{--hl:#e22363}.part[data-part=D1]{--hl:#bdd332}.part[data-part=C1]{--hl:#2192c4}
+.part[data-part=C2]{--hl:#e6c721}.part[data-part=RV1]{--hl:#2d63bc}.part[data-part=R2]{--hl:#c25b31}
+.part path,.part circle.body,.part .fill,.part text{transition:stroke .15s,fill .15s,filter .15s}
+.part:hover path,.part:focus-visible path,.part.on path,.part:hover circle.body,.part.on circle.body{stroke:var(--hl);filter:drop-shadow(0 0 5px var(--hl))}
+.part:hover .fill,.part.on .fill{fill:var(--hl)}.part:hover .ref,.part.on .ref{fill:var(--hl)}
+.route{fill:none;stroke:url(#flowg);stroke-width:3.2;stroke-dasharray:3 16;stroke-linecap:round;opacity:0;transition:opacity .25s;pointer-events:none;filter:drop-shadow(0 0 5px rgba(255,255,255,.35))}
+.sch.show-signal #rt-signal,.sch.show-fb #rt-fb{opacity:1;animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-19}}
+.dia{padding:12px 14px 14px}
+#pinfo{margin:8px 0 0;padding:10px 14px;border:1px dashed #2a2a27;border-radius:6px;min-height:6.2rem;font-size:.88rem;line-height:1.6}
+#pinfo .nm{font-weight:700}#pinfo .live{color:var(--str);display:block;margin-top:4px}#pinfo .mut{color:var(--mute)}
+.lab{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:.82rem;color:var(--mute)}
+.lab input[type=range]{width:9rem;accent-color:var(--ink)}.lab output{color:var(--ink);min-width:2.6rem;display:inline-block}
+
+/* sim */
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ctl label{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:.82rem}
+.row{display:grid;grid-template-columns:10.5rem 1fr 4.6rem;gap:10px;align-items:center;margin:8px 0;font-size:.85rem;color:var(--mute)}
+.row output{text-align:right;color:var(--ink)}input[type=range]{width:100%;accent-color:var(--ink)}
+.meter{height:8px;background:#141413;border-radius:4px;position:relative;overflow:hidden;margin-top:4px}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--str);transition:width .05s}
+.meter u{position:absolute;top:0;bottom:0;left:70%;width:20%;background:rgba(189,211,50,.14)}
+canvas#scope{width:100%;height:150px;background:#000;border:1px solid var(--line);border-radius:6px;display:block;margin-top:10px}
+.note{color:var(--mute);font-size:.8rem;margin:8px 0 0}
+
+/* intro: scrubbed by scroll, so the whole thing is reversible and smooth */
+#intro{position:fixed;inset:0;z-index:50;overflow:hidden}
+#intro.done{display:none}
+.wall{position:fixed;inset:0;background:#0b0b0b url(assets/wall.jpg) center/cover;will-change:transform;animation:drift 36s ease-in-out infinite alternate}
+@keyframes drift{from{filter:hue-rotate(-22deg) saturate(1.05)}to{filter:hue-rotate(26deg) saturate(1.25)}}
+.wall.l{clip-path:inset(0 50% 0 0);transform:translateX(calc(var(--wx,0) * -1vw)) scale(var(--z,1))}
+.wall.r{clip-path:inset(0 0 0 50%);transform:translateX(calc(var(--wx,0) * 1vw)) scale(var(--z,1))}
+.wall::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 20%,rgba(0,0,0,.72) 100%)}
+#gl{position:fixed;inset:0;width:100%;height:100%;z-index:2}
+#crack{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+#crack path{fill:none;stroke:#fff;stroke-width:5;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 8px #fff) drop-shadow(0 0 22px #fff)}
+#hint{position:fixed;left:50%;bottom:7vh;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;
+  font:700 .85rem/1.3 var(--mono);letter-spacing:.32em;color:#fff;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:12px 26px 10px;
+  box-shadow:0 0 24px rgba(255,255,255,.18);animation:pulse 2.2s ease-in-out infinite}
+#hint .arr{font-size:1.3rem;letter-spacing:0;animation:bob 1.2s ease-in-out infinite}
+#hint small{font:400 .62rem/1 var(--mono);letter-spacing:.2em;opacity:.7}
+#hint:hover{background:#fff;color:#000}
+@keyframes bob{50%{transform:translateY(5px)}}@keyframes pulse{50%{box-shadow:0 0 38px rgba(255,255,255,.4)}}
+@media (prefers-reduced-motion:reduce){#intro{display:none}.logo{animation:none}}
+</style>
+</head>
+<body>
+<noscript><style>#intro{display:none}</style></noscript>
+<main>
+  <header class="hero">
+    <div class="path">~/pedals/<b>bazz-fuss</b> <i>(main ●)</i></div>
+    <h1 class="logo">BAZZ-FUSS</h1><span class="cur"></span>
+  </header>
+
+  <section class="file" id="circuit"><div class="tab"><b>circuit.js</b></div><code class="code">
+<span class="l"><span class="c">// a simple fuzz made from chill, easy-to-find parts</span></span>
+<span class="l"><span class="w">const</span> circuit <span class="p">=</span> <span class="p">{</span></span>
+<span class="l">  <span class="k">Q1</span><span class="p">:</span>  <span class="s">"2N3904"</span><span class="p">,</span>       <span class="c">// emitter to ground</span></span>
+<span class="l">  <span class="k">D1</span><span class="p">:</span>  <span class="s">"1N914"</span><span class="p">,</span>        <span class="c">// collector -> base. biases Q1. the snarl lives here</span></span>
+<span class="l">  <span class="k">R1</span><span class="p">:</span>  <span class="n">100e3</span><span class="p">,</span>          <span class="c">// collector load to +9V</span></span>
+<span class="l">  <span class="k">C1</span><span class="p">:</span>  <span class="s">"2.2uF"</span><span class="p">,</span>        <span class="c">// in</span></span>
+<span class="l">  <span class="k">C2</span><span class="p">:</span>  <span class="s">"100nF"</span><span class="p">,</span>        <span class="c">// out</span></span>
+<span class="l">  <span class="k">RV1</span><span class="p">:</span> <span class="s">"100k"</span><span class="p">,</span>         <span class="c">// volume</span></span>
+<span class="l">  <span class="k">R2</span><span class="p">:</span>  <span class="s">"22k"</span><span class="p">,</span>          <span class="c">// wiper to ground. turns the linear pot into a fake log one</span></span>
+<span class="l"><span class="p">}</span><span class="p">;</span></span>
+  </code></section>
+
+  <section class="file" id="diagram"><div class="tab"><b>diagram.svg</b><span class="hint">hover a part · click to pin</span></div>
+    <div class="dia">
+      <svg class="sch" id="sch" viewBox="0 0 800 372" role="group" aria-label="Bazz Fuss schematic"><defs><linearGradient id="flowg" gradientUnits="userSpaceOnUse" x1="150" y1="0" x2="742" y2="0"><stop offset="0" stop-color="#e22363"/><stop offset=".25" stop-color="#e6c721"/><stop offset=".5" stop-color="#bdd332"/><stop offset=".75" stop-color="#2192c4"/><stop offset="1" stop-color="#8a4dff"/></linearGradient></defs><g class="wires"><circle cx="420" cy="36" r="5" class="open"/><text x="432" y="40" class="ref" text-anchor="start">+9V</text><path d="M420 41 V54"/><path d="M420 150 V180"/><circle cx="420" cy="180" r="3.2" class="dot"/><circle cx="330" cy="250" r="3.2" class="dot"/><circle cx="142" cy="250" r="7" class="open"/><text x="142" y="232" class="ref" text-anchor="middle">IN</text><text x="156" y="284" class="val" text-anchor="start">guitar</text><path d="M142 257 V300"/><path d="M142 300 v8 M130 308 h24 M134 313 h16 M138 318 h8"/><circle cx="680" cy="245" r="3.2" class="dot"/><path d="M680 245 H742"/><circle cx="750" cy="245" r="7" class="open"/><text x="750" y="226" class="ref" text-anchor="middle">OUT</text><text x="750" y="270" class="val" text-anchor="middle">amp</text><path d="M420 335 H680"/><circle cx="420" cy="335" r="3.2" class="dot"/><circle cx="620" cy="335" r="3.2" class="dot"/><circle cx="680" cy="335" r="3.2" class="dot"/><path d="M550 335 v8 M538 343 h24 M542 348 h16 M546 353 h8"/></g><path id="rt-signal" class="route" d="M150 250 H382 M420 210 V180 H620 V245 H742"/><path id="rt-fb" class="route fb" d="M420 180 H330 V250"/><g class="part" data-part="R1" tabindex="0" role="button" aria-label="R1"><path d="M420 54 V68 L429 73.7 L411 85.0 L429 96.3 L411 107.7 L429 119.0 L411 130.3 L420 136 V150"/><text x="440" y="102" class="ref" text-anchor="start">R1</text><text x="440" y="118" class="val" text-anchor="start">100k</text><rect class="hit" x="404" y="50" width="84" height="104"/></g><g class="part" data-part="Q1" tabindex="0" role="button" aria-label="Q1"><circle cx="397" cy="250" r="38" class="body"/><path d="M382 226 V274 M330 250 H382 M382 238 L420 210 V180 M382 262 L420 290 V335"/><polygon points="420,290 409.5,285.7 414,279" class="fill"/><text x="446" y="246" class="ref" text-anchor="start">Q1</text><text x="446" y="262" class="val" text-anchor="start">2N3904</text><rect class="hit" x="358" y="206" width="140" height="90"/></g><g class="part" data-part="D1" tabindex="0" role="button" aria-label="D1"><path d="M420 180 H330 V205 M330 223 V250"/><polygon points="321,205 339,205 330,223" class="fill"/><path d="M320 223 H340"/><text x="314" y="208" class="ref" text-anchor="end">D1</text><text x="314" y="224" class="val" text-anchor="end">1N914</text><rect class="hit" x="262" y="196" width="84" height="62"/></g><g class="part" data-part="C1" tabindex="0" role="button" aria-label="C1"><path d="M150 250 H212 M212 232 V268 M224 232 V268 M224 250 H330"/><text x="218" y="222" class="ref" text-anchor="middle">C1</text><text x="218" y="296" class="val" text-anchor="middle">2.2µF</text><text x="230" y="244" class="val">+</text><rect class="hit" x="196" y="214" width="66" height="90"/></g><g class="part" data-part="C2" tabindex="0" role="button" aria-label="C2"><path d="M420 180 H504 M504 162 V198 M516 162 V198 M516 180 H620"/><text x="510" y="148" class="ref" text-anchor="middle">C2</text><text x="510" y="218" class="val" text-anchor="middle">100nF</text><rect class="hit" x="494" y="138" width="50" height="94"/></g><g class="part" data-part="RV1" tabindex="0" role="button" aria-label="RV1"><path d="M620 180 V196"/><path d="M620 180 V198 L629 205.4 L611 220.3 L629 235.2 L611 250.1 L629 264.9 L611 279.8 L629 294.7 L611 309.6 L620 317 V335"/><path d="M680 245 H636"/><polygon points="630,245 642,239 642,251" class="fill"/><text x="598" y="255" class="ref" text-anchor="end">RV1</text><text x="598" y="271" class="val" text-anchor="end">100k vol</text><rect class="hit" x="540" y="190" width="112" height="140"/></g><g class="part" data-part="R2" tabindex="0" role="button" aria-label="R2"><path d="M680 245 V259 L689 265.2 L671 277.6 L689 290.0 L671 302.4 L689 314.8 L680 321 V335"/><text x="700" y="290" class="ref" text-anchor="start">R2</text><text x="700" y="306" class="val" text-anchor="start">22k</text><rect class="hit" x="666" y="252" width="66" height="84"/></g><text x="322" y="270" class="tag vb" text-anchor="end">Vb —</text><text x="430" y="200" class="tag vc" text-anchor="start">Vc —</text></svg>
+      <div id="pinfo"><span class="mut">// hover a part. click to pin it. the green numbers are the real bias point from the model.</span></div>
+      <div class="lab">
+        <button id="sigbtn" type="button">▶ show signal path</button>
+        <label>hFE <input id="hfe" type="range" min="80" max="500" step="1" value="416"> <output id="hfe_o">416</output></label>
+        <label>R1 <select id="r1"><option value="10000">10k</option><option value="47000">47k</option><option value="100000" selected>100k</option><option value="220000">220k</option></select></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="file" id="demo"><div class="tab"><b>demo.mp4</b></div>
+    <code class="code"><span class="l"><span class="c">// take a look at me trying this out in real life</span></span></code>
+    <figure id="vid" hidden><video controls playsinline preload="metadata" poster="media/poster.jpg" src="media/bazz-fuss-demo.mp4"></video></figure>
+  </section>
+
+  <section class="file" id="try"><div class="tab"><b>try-it.js</b><span class="hint">plug a guitar in</span></div>
+    <div class="pad">
+      <div class="ctl">
+        <button class="primary" id="go" type="button">Start</button>
+        <label>Input <select id="src"><option value="sample" selected>Demo sample</option><option value="live">Audio interface / mic</option><option value="file">Audio file</option></select></label>
+        <label id="devL">Device <select id="dev"><option value="">default</option></select></label>
+        <label id="chL">Channel <select id="ch"><option value="0">1 (left)</option><option value="1">2 (right)</option></select></label>
+        <label id="outL" hidden>Output <select id="out"></select></label>
+        <button id="byp" type="button">Pedal: on</button>
+        <button id="rec" type="button" hidden>● Record</button><button id="dl" type="button" hidden>Download WAV</button><span id="recinfo" class="note"></span>
+        <input type="file" id="file" accept="audio/*" hidden>
+      </div>
+      <div class="row"><span>input level</span><div class="meter"><i id="mi"></i><u></u></div><output id="mi_o">-∞ dB</output></div>
+      <div class="row"><label for="drive">pickup level</label><input id="drive" type="range" min="0.05" max="1.5" step="0.01" value="0.5"><output id="drive_o"></output></div>
+      <div class="row"><label for="vol">volume knob</label><input id="vol" type="range" min="0" max="1" step="0.01" value="0.3"><output id="vol_o"></output></div>
+      <div class="row"><label for="rs">source resistance</label><input id="rs" type="range" min="1" max="50" step="1" value="8"><output id="rs_o"></output></div>
+      <canvas id="scope" width="1000" height="300"></canvas>
+      <p class="note">Use headphones, and switch the interface's direct monitor off so you only hear the pedal. Plug the guitar into input 1, set it to instrument or Hi-Z, and set the gain so the meter peaks in the green band while you strum. hFE and R1 come from the diagram above. <span id="lat"></span></p>
+    </div>
+  </section>
+
+  <section class="file" id="log"><div class="tab"><b>build.log</b></div><code class="code">
+<span class="l"><span class="c">// 01  first breadboard build: silent</span></span>
+<span class="l"><span class="c">// 02  traced it with the diode test on Q1 and D1</span></span>
+<span class="l"><span class="c">// 03  my meter shows 1359 for an open circuit, not OL. false alarm.</span></span>
+<span class="l"><span class="c">// 04  needed a log pot but only had a linear one. soldered a fixed resistor between the wiper (middle lug) and the ground lug (counter-clockwise) to fake the taper.</span></span>
+  </code></section>
+
+  <div class="status"><span><b>●</b> main</span><span>UTF-8</span><span>nigam balaji ghat · <a href="https://github.com/strat0-s">github.com/strat0-s</a></span></div>
+</main>
+
+<div id="intro" aria-hidden="true">
+  <div class="wall l"></div><div class="wall r"></div>
+  <canvas id="gl"></canvas>
+  <svg id="crack" preserveAspectRatio="none"><path id="crackPath"/></svg>
+  <button id="hint" type="button">SCROLL <span class="arr">↓</span><small>or click</small></button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s), intro = $("#intro"), q = new URLSearchParams(location.search);
+  const finish = () => { intro.classList.add("done"); document.body.classList.add("live"); document.documentElement.style.overflow = ""; scrollTo(0, 0); };
+  if (q.has("skip") || matchMedia("(prefers-reduced-motion:reduce)").matches || !window.THREE) return finish();
+  const gl = $("#gl"); let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: gl, alpha: true, antialias: true }); } catch (e) { return finish(); }
+  document.documentElement.style.overflow = "hidden";   // the intro is driven by scroll input, not by page scroll
+  renderer.localClippingEnabled = true; renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputEncoding = THREE.sRGBEncoding;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50); cam.position.set(0, 0, 7);
+  new THREE.TextureLoader().load("assets/wall.jpg", (t) => {
+    t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; t.dispose();
+  });
+  const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(3, 4, 5); scene.add(sun);
+
+  // one full sphere, drawn twice. Each copy is clipped in WORLD space at its own half-plane, so the cut stays vertical however the ball is spinning.
+  const geo = new THREE.SphereGeometry(1, 96, 64);
+  const mk = (nx) => { const plane = new THREE.Plane(new THREE.Vector3(nx, 0, 0), 0);
+    return { plane, mesh: new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xa4a8ae, metalness: 1, roughness: 0.2, envMapIntensity: 0.85, side: THREE.DoubleSide, clippingPlanes: [plane] })) }; };
+  const R = mk(1), L = mk(-1); scene.add(R.mesh, L.mesh);
+  const cap = () => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide })); m.rotation.y = Math.PI / 2; scene.add(m); return m; };
+  const capR = cap(), capL = cap();
+
+  let unit = 1;
+  const path = $("#crackPath"); let crackLen = 1;
+  function drawCrack() {
+    const w = innerWidth, h = innerHeight; $("#crack").setAttribute("viewBox", `0 0 ${w} ${h}`);
+    let s = 11, d = `M ${w / 2} -10`; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let y = 0; y < h + 60; y += 34 + rnd() * 40) d += ` L ${w / 2 + (rnd() - 0.5) * Math.min(90, w * 0.12)} ${y}`;
+    path.setAttribute("d", d + ` L ${w / 2} ${h + 10}`); crackLen = path.getTotalLength(); path.style.strokeDasharray = crackLen;
+  }
+  const size = () => { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); unit = Math.min(1, Math.max(0.55, Math.min(w, h) / 900)); drawCrack(); };
+  addEventListener("resize", size); size();
+
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sm = (x) => x * x * (3 - 2 * x);
+  let prog = 0, ps = 0, auto = false, rot = 0, last = performance.now();
+  const add = (d) => { if (auto) return; prog = clamp(prog + d); if (prog > 0.5) auto = true; };   // past halfway it carries itself through
+  intro.addEventListener("click", () => { auto = true; });
+  addEventListener("wheel", (e) => { if (!intro.classList.contains("done")) { e.preventDefault(); add(e.deltaY / 450); } }, { passive: false });
+  let ty = null;
+  addEventListener("touchstart", (e) => { ty = e.touches[0].clientY; }, { passive: true });
+  addEventListener("touchmove", (e) => { if (intro.classList.contains("done") || ty === null) return; const y = e.touches[0].clientY; add((ty - y) / 220); ty = y; e.preventDefault(); }, { passive: false });
+  addEventListener("keydown", (e) => { if (intro.classList.contains("done")) return; if (["ArrowDown", "PageDown", " "].includes(e.key)) { add(0.34); e.preventDefault(); } if (["ArrowUp", "PageUp"].includes(e.key)) add(-0.34); });
+  if (q.has("p")) prog = ps = +q.get("p");
+
+  (function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (auto) prog = Math.min(1, prog + dt * (prog < 0.5 ? 0.6 : 0.85));
+    const prev = ps; ps += (prog - ps) * (1 - Math.exp(-9 * dt));
+    if (prog >= 1 && ps > 0.997) { finish(); renderer.dispose(); return; }
+    rot += 1.1 * dt + (ps - prev) * 5 * Math.PI;
+    const zoom = sm(clamp(ps / 0.72)), crack = sm(clamp((ps - 0.55) / 0.2)), split = sm(clamp((ps - 0.74) / 0.26));
+    cam.position.z = 7 - 1.5 * zoom;
+    const shake = crack * (1 - split) * 0.012, jx = Math.sin(now / 17) * shake, jy = Math.cos(now / 13) * shake;
+    const dx = split * 4.4;
+    for (const [h, sgn] of [[R, 1], [L, -1]]) {
+      h.mesh.scale.setScalar(unit); h.mesh.rotation.set(0.28, rot, 0); h.mesh.position.set(sgn * dx + jx, jy, 0); h.plane.constant = -sgn * (sgn * dx) * 1; h.plane.constant = -dx + jx * sgn * 0;
+    }
+    // keep each half's plane on its own cut: right keeps x >= dx, left keeps x <= -dx
+    R.plane.normal.set(1, 0, 0); R.plane.constant = -(dx + jx); L.plane.normal.set(-1, 0, 0); L.plane.constant = -(dx - jx);
+    const glow = clamp(split * 7) * (1 - clamp((split - 0.7) / 0.3));
+    capR.scale.setScalar(unit); capL.scale.setScalar(unit); capR.position.set(dx + jx, jy, 0); capL.position.set(-dx + jx, jy, 0);
+    capR.material.opacity = capL.material.opacity = glow;
+    gl.style.opacity = 1 - clamp((split - 0.62) / 0.38);
+    path.style.strokeDashoffset = crackLen * (1 - crack); path.style.opacity = 1 - clamp(split * 2.4);
+    intro.style.setProperty("--wx", (split * 106).toFixed(2)); intro.style.setProperty("--z", (1 + ps * 0.12).toFixed(3));
+    if (ps > 0.78) document.body.classList.add("live");
+    if (ps > 0.03) $("#hint").style.display = "none";
+    renderer.render(scene, cam); requestAnimationFrame(frame);
+  })(performance.now());
+})();
+</script>
+<script type="module">
+import { BazzFuss } from "./sim/bazzfuss.js";
+const $ = (id) => document.getElementById(id);
+
+/* ---------- interactive diagram. Edit the text in PARTS to say it your way. ---------- */
+const PARTS = {
+  Q1:  { name: "Q1", value: "2N3904", role: "The one transistor. A tiny wiggle on the base becomes a big, upside-down wiggle on the collector." },
+  D1:  { name: "D1", value: "1N914", role: "Runs from collector to base. It feeds the transistor its bias, and its sharp bend is where the fuzz comes from." },
+  R1:  { name: "R1", value: "100k", role: "Collector load to +9V. A big value keeps the current tiny so the pedal barely loads the pickup." },
+  C1:  { name: "C1", value: "2.2µF", role: "Input coupling. Lets the guitar signal in, keeps DC out." },
+  C2:  { name: "C2", value: "100nF", role: "Output coupling. With the volume pot and R2 it rolls off the lowest bass." },
+  RV1: { name: "RV1", value: "100k linear pot", role: "Volume. The wiper picks off a fraction of the signal for the output jack." },
+  R2:  { name: "R2", value: "22k", role: "The jugaad. I only had a linear pot and needed a log one, so a fixed resistor from the wiper (middle lug) to the ground lug (counter-clockwise) fakes the log taper." },
+};
+const sch = $("sch"), info = $("pinfo");
+let hfe = 416, r1 = 100e3, pinned = null;
+function bias() {
+  const b = new BazzFuss({ fs: 192000, part: { BF: hfe, R1: r1 } }), x = b.dc(0), f = b._fj(x, 0, 0, 0, 0, 0);
+  return { vb: x[1], vc: x[2], ir1: (9 - x[2]) / r1, ic: f.ic, id: f.id };
+}
+function live(name, b) {
+  if (name === "Q1") return `Vbe ${b.vb.toFixed(2)} V · Vc ${b.vc.toFixed(2)} V · Ic ${(b.ic * 1e6).toFixed(0)} µA`;
+  if (name === "D1") return `${(b.vc - b.vb).toFixed(2)} V across it · ${(b.id * 1e6).toFixed(2)} µA through it`;
+  if (name === "R1") return `${(b.ir1 * 1e6).toFixed(0)} µA through it`;
+  return "";
+}
+function show(name) {
+  const b = bias(), P = PARTS[name];
+  if (!P) { info.innerHTML = '<span class="mut">// hover a part. click to pin it. the green numbers are the real bias point from the model.</span>'; return; }
+  const l = live(name, b);
+  info.innerHTML = `<span class="nm">${P.name}</span> <span class="mut">${P.value}</span><br>${P.role}${l ? `<span class="live">${l}</span>` : ""}`;
+}
+function tags() { const b = bias(); sch.querySelector(".vb").textContent = `Vb ${b.vb.toFixed(2)} V`; sch.querySelector(".vc").textContent = `Vc ${b.vc.toFixed(2)} V`; }
+sch.querySelectorAll(".part").forEach((g) => {
+  const n = g.dataset.part;
+  const on = () => { if (!pinned) show(n); if (n === "D1") sch.classList.add("show-fb"); };
+  const off = () => { if (!pinned) show(null); if (n === "D1" && pinned !== "D1") sch.classList.remove("show-fb"); };
+  g.addEventListener("pointerenter", on); g.addEventListener("pointerleave", off); g.addEventListener("focus", on); g.addEventListener("blur", off);
+  const toggle = () => {
+    sch.querySelectorAll(".part.on").forEach((e) => e.classList.remove("on")); sch.classList.remove("show-fb");
+    if (pinned === n) pinned = null; else { pinned = n; g.classList.add("on"); if (n === "D1") sch.classList.add("show-fb"); }
+    show(pinned || n);
+  };
+  g.addEventListener("click", toggle); g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+});
+$("sigbtn").onclick = () => { const o = sch.classList.toggle("show-signal"); $("sigbtn").textContent = o ? "■ hide signal path" : "▶ show signal path"; };
+function lab() { $("hfe_o").textContent = hfe; tags(); show(pinned); if (node) { node.parameters.get("hfe").value = hfe; node.parameters.get("r1").value = r1; } }
+$("hfe").oninput = (e) => { hfe = +e.target.value; lab(); };
+$("r1").onchange = (e) => { r1 = +e.target.value; lab(); };
+
+/* ---------- the demo video only shows once the file exists ---------- */
+fetch("media/bazz-fuss-demo.mp4", { method: "HEAD" }).then((r) => { if (r.ok) $("vid").hidden = false; }).catch(() => {});
+
+/* ---------- sim: any input through the circuit solver ---------- */
+let ctx, node, inG, dry, wet, inAn, outAn, srcCtl, stream, on = true, raf;
+const fmt = { drive: (v) => v.toFixed(2) + " V", vol: (v) => (v * 10).toFixed(1), rs: (v) => v + " kΩ" };
+const val = (id) => (id === "rs" ? +$(id).value * 1000 : +$(id).value);
+for (const id of ["drive", "vol", "rs"]) { const u = () => { $(id + "_o").textContent = fmt[id](+$(id).value); if (node) node.parameters.get(id === "vol" ? "volume" : id).value = val(id); }; $(id).addEventListener("input", u); u(); }
+const live_ = () => $("src").value === "live";
+function vis() { $("devL").style.display = $("chL").style.display = live_() ? "" : "none"; $("rec").hidden = !(live_() && ctx); }
+$("src").addEventListener("change", () => { vis(); if (ctx) connectSource(); }); vis();
+$("dev").addEventListener("change", () => ctx && connectSource()); $("ch").addEventListener("change", () => ctx && connectSource());
+
+async function listDevices() {
+  const all = await navigator.mediaDevices.enumerateDevices(), ins = all.filter((d) => d.kind === "audioinput"), prev = $("dev").value;
+  $("dev").innerHTML = ""; ins.forEach((d, i) => { const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || "Input " + (i + 1); $("dev").appendChild(o); });
+  const pref = ins.find((d) => /onyx|mackie|focusrite|scarlett|interface|usb audio/i.test(d.label));
+  if (prev && ins.some((d) => d.deviceId === prev)) $("dev").value = prev; else if (pref) $("dev").value = pref.deviceId;
+  if (ctx && ctx.setSinkId) { const outs = all.filter((d) => d.kind === "audiooutput"); $("out").innerHTML = ""; outs.forEach((d, i) => { const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || "Output " + (i + 1); $("out").appendChild(o); }); $("outL").hidden = false; }
+}
+function stopSource() { try { srcCtl?.stop(); } catch {} srcCtl = null; stream?.getTracks().forEach((t) => t.stop()); stream = null; }
+async function connectSource() {
+  stopSource(); const k = $("src").value;
+  if (k === "live") {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: $("dev").value ? { exact: $("dev").value } : undefined, channelCount: { ideal: 2 }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    await listDevices();
+    const n = stream.getAudioTracks()[0].getSettings().channelCount || 1, ms = ctx.createMediaStreamSource(stream), sp = ctx.createChannelSplitter(2);
+    ms.connect(sp); sp.connect(inG, Math.min(+$("ch").value, n - 1)); srcCtl = { stop() { ms.disconnect(); sp.disconnect(); } };
+  } else if (k === "sample" || k === "take") {
+    let buf = null;
+    if (k === "take" && take) { buf = ctx.createBuffer(1, take.data.length, take.rate); buf.copyToChannel(take.data, 0); }
+    else if (k === "sample") { try { const r = await fetch("media/sample.wav"); if (r.ok) buf = await ctx.decodeAudioData(await r.arrayBuffer()); } catch {} }
+    if (buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(inG); s.start(); srcCtl = { stop() { s.stop(); s.disconnect(); } }; }
+    else { // no sample file yet: a plain synthetic pluck
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sawtooth"; o.frequency.value = 82.41; o.connect(g); g.connect(inG);
+      const t0 = ctx.currentTime; for (let i = 0; i < 300; i++) { const t = t0 + i * 1.6; g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.01, t + 1.5); }
+      o.start(); srcCtl = { stop() { o.stop(); o.disconnect(); g.disconnect(); } };
+    }
+  } else {
+    if (!$("file").files[0]) { $("file").click(); await new Promise((r) => $("file").addEventListener("change", r, { once: true })); }
+    const buf = await ctx.decodeAudioData(await $("file").files[0].arrayBuffer()), s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(inG); s.start();
+    srcCtl = { stop() { s.stop(); s.disconnect(); } };
+  }
+}
+async function start() {
+  if (live_()) { try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); await listDevices(); } catch (e) { alert("Allow microphone access to use your interface. Or pick Test pluck."); return; } }
+  ctx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
+  await ctx.audioWorklet.addModule("sim/worklet.js");
+  node = new AudioWorkletNode(ctx, "bazz-fuss", { outputChannelCount: [1] });
+  for (const [p, v] of [["volume", +$("vol").value], ["drive", +$("drive").value], ["rs", val("rs")], ["hfe", hfe], ["r1", r1]]) node.parameters.get(p).value = v;
+  inG = ctx.createGain(); dry = ctx.createGain(); wet = ctx.createGain(); inAn = ctx.createAnalyser(); outAn = ctx.createAnalyser(); inAn.fftSize = outAn.fftSize = 2048;
+  wet.gain.value = on ? 1 : 0; dry.gain.value = on ? 0 : 1;
+  inG.connect(node); inG.connect(dry); inG.connect(inAn); node.connect(wet); wet.connect(outAn); dry.connect(outAn); outAn.connect(ctx.destination);
+  await connectSource(); vis(); draw();
+  $("lat").textContent = `Latency about ${Math.round((ctx.baseLatency + (ctx.outputLatency || 0)) * 1000)} ms.`;
+}
+async function stop() { if (rec) stopRec(); cancelAnimationFrame(raf); stopSource(); await ctx.close(); ctx = null; node = null; vis(); $("mi").style.width = "0"; $("mi_o").textContent = "-∞ dB"; }
+$("go").onclick = async () => { $("go").disabled = true; try { if (ctx) { await stop(); $("go").textContent = "Start"; } else { await start(); if (ctx) $("go").textContent = "Stop"; } } finally { $("go").disabled = false; } };
+$("byp").onclick = () => { on = !on; $("byp").textContent = "Pedal: " + (on ? "on" : "off"); if (ctx) { wet.gain.value = on ? 1 : 0; dry.gain.value = on ? 0 : 1; } };
+$("out").onchange = () => ctx && ctx.setSinkId && ctx.setSinkId($("out").value);
+
+function draw() {
+  const c = $("scope"), g = c.getContext("2d"), a = new Float32Array(2048), b = new Float32Array(2048), css = getComputedStyle(document.documentElement);
+  (function f() {
+    inAn.getFloatTimeDomainData(a); outAn.getFloatTimeDomainData(b);
+    let pk = 0; for (const v of a) pk = Math.max(pk, Math.abs(v));
+    const db = 20 * Math.log10(pk || 1e-6); $("mi").style.width = Math.max(0, Math.min(100, ((db + 60) / 60) * 100)) + "%"; $("mi_o").textContent = (pk ? db.toFixed(0) : "-∞") + " dB";
+    g.clearRect(0, 0, c.width, c.height);
+    const trace = (d, col, w, amp) => { let st = 0; while (st < 900 && !(d[st] < 0 && d[st + 1] >= 0)) st++; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (let i = 0; i < 1000; i++) { const y = c.height / 2 - d[st + i] * c.height * amp; i ? g.lineTo(i, y) : g.moveTo(i, y); } g.stroke(); };
+    trace(a, "rgba(236,236,230,.28)", 1.5, 0.42); trace(b, css.getPropertyValue("--key").trim() || "#e22363", 2.2, 0.42);
+    raf = requestAnimationFrame(f);
+  })();
+}
+
+/* ---------- record a dry take from the live input, hear it through the pedal, save it as a WAV ---------- */
+let rec = null, take = null;
+function toWav(d, rate) {
+  const b = new ArrayBuffer(44 + d.length * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + d.length * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, d.length * 2, true);
+  for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i])) * 32767, true);
+  return new Blob([b], { type: "audio/wav" });
+}
+function startRec() {
+  if (!ctx || !live_()) return;
+  const proc = ctx.createScriptProcessor(4096, 1, 1), zero = ctx.createGain(), chunks = []; let n = 0; zero.gain.value = 0;
+  proc.onaudioprocess = (e) => { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); n += 4096; $("recinfo").textContent = (n / ctx.sampleRate).toFixed(1) + " s"; if (n > ctx.sampleRate * 30) stopRec(); };
+  inG.connect(proc); proc.connect(zero); zero.connect(ctx.destination);
+  rec = { proc, zero, chunks }; $("rec").textContent = "■ Stop"; $("dl").hidden = true;
+}
+function stopRec() {
+  const r = rec; rec = null; r.proc.onaudioprocess = null; inG.disconnect(r.proc); r.proc.disconnect(); r.zero.disconnect();
+  const len = r.chunks.reduce((s, c) => s + c.length, 0), d = new Float32Array(len); let o = 0; for (const c of r.chunks) { d.set(c, o); o += c.length; }
+  let pk = 0; for (const x of d) pk = Math.max(pk, Math.abs(x));
+  if (pk > 0) for (let i = 0; i < d.length; i++) d[i] *= 0.8 / pk;          // peak-normalise so the sample level is consistent
+  take = { data: d, rate: ctx.sampleRate }; $("rec").textContent = "● Record"; $("recinfo").textContent = (len / ctx.sampleRate).toFixed(1) + " s recorded. Playing it through the pedal.";
+  $("dl").hidden = false;
+  if (!$("src").querySelector('[value="take"]')) { const o2 = document.createElement("option"); o2.value = "take"; o2.textContent = "My recording"; $("src").appendChild(o2); }
+  $("src").value = "take"; vis(); connectSource();
+}
+$("rec").onclick = () => (rec ? stopRec() : startRec());
+$("dl").onclick = () => { if (!take) return; const a = document.createElement("a"); a.href = URL.createObjectURL(toWav(take.data, take.rate)); a.download = "sample.wav"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+tags(); show(null);
+</script>
+</body>
+</html>
